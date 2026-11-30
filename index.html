@@ -1,0 +1,1345 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>¡Me Gusta! vs. ¡No Me Gusta! — Interactive Spanish Grammar Game</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Nunito & Inter -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Nunito:wght@700;800;900&display=swap" rel="stylesheet">
+    <!-- Tone.js for crisp UI sound effects -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/tone/14.8.49/Tone.js"></script>
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #F7F9FC;
+            color: #1E293B;
+            overflow-x: hidden;
+            user-select: none;
+        }
+        h1, h2, h3, .font-display {
+            font-family: 'Nunito', sans-serif;
+        }
+        /* Tactile 3D-style game buttons */
+        .btn-tactile {
+            transition: all 0.12s cubic-bezier(0.4, 0, 0.2, 1);
+            box-shadow: 0 4px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-tactile:active:not(:disabled) {
+            transform: translateY(3px);
+            box-shadow: 0 1px 0 rgba(0, 0, 0, 0.15);
+        }
+        .btn-primary {
+            background-color: #10B981;
+            box-shadow: 0 4px 0 #059669;
+        }
+        .btn-primary:hover:not(:disabled) {
+            background-color: #14C98D;
+        }
+        .btn-primary:active:not(:disabled) {
+            box-shadow: 0 1px 0 #059669;
+        }
+        .btn-secondary {
+            background-color: #3B82F6;
+            box-shadow: 0 4px 0 #2563EB;
+        }
+        .btn-secondary:hover:not(:disabled) {
+            background-color: #4B8DF8;
+        }
+        .btn-secondary:active:not(:disabled) {
+            box-shadow: 0 1px 0 #2563EB;
+        }
+        .word-tile {
+            background-color: #FFFFFF;
+            border: 2px solid #E2E8F0;
+            box-shadow: 0 3px 0 #CBD5E1;
+            transition: all 0.15s ease;
+        }
+        .word-tile:hover:not(:disabled) {
+            border-color: #94A3B8;
+            background-color: #F8FAFC;
+            transform: translateY(-1px);
+        }
+        .word-tile:active:not(:disabled) {
+            transform: translateY(2px);
+            box-shadow: 0 1px 0 #CBD5E1;
+        }
+        .word-tile.selected-slot {
+            border-color: #3B82F6;
+            background-color: #EFF6FF;
+            color: #1D4ED8;
+            box-shadow: 0 3px 0 #93C5FD;
+        }
+        .word-tile:disabled {
+            opacity: 0.4;
+            cursor: not-allowed;
+            box-shadow: none;
+            transform: translateY(2px);
+        }
+        .slot-box {
+            min-height: 54px;
+            min-width: 130px;
+            border: 2px dashed #94A3B8;
+            background-color: #F1F5F9;
+            transition: all 0.2s ease;
+        }
+        .slot-box.drag-over {
+            border-color: #3B82F6;
+            background-color: #DBEAFE;
+            transform: scale(1.03);
+        }
+        @keyframes popIn {
+            0% { transform: scale(0.85); opacity: 0; }
+            70% { transform: scale(1.04); }
+            100% { transform: scale(1); opacity: 1; }
+        }
+        .animate-pop {
+            animation: popIn 0.25s cubic-bezier(0.175, 0.885, 0.32, 1.275) forwards;
+        }
+        @keyframes shake {
+            0%, 100% { transform: translateX(0); }
+            25% { transform: translateX(-6px); }
+            75% { transform: translateX(6px); }
+        }
+        .animate-shake {
+            animation: shake 0.3s ease-in-out;
+        }
+    </style>
+</head>
+<body class="min-h-screen flex flex-col justify-between">
+
+    <!-- Top Navigation & Stats Header -->
+    <header class="bg-white border-b border-slate-200 sticky top-0 z-30">
+        <div class="max-w-4xl mx-auto px-4 py-3 flex flex-wrap items-center justify-between gap-3">
+            <!-- Brand Title -->
+            <div class="flex items-center gap-2.5">
+                <div class="w-10 h-10 rounded-2xl bg-gradient-to-br from-indigo-600 via-purple-600 to-amber-500 flex items-center justify-center text-white text-xl font-black shadow-sm">
+                    🇪🇸
+                </div>
+                <div>
+                    <h1 class="text-base sm:text-xl font-black tracking-tight text-slate-800 leading-none">
+                        ¡Me Gusta! vs. ¡No Me Gusta!
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-500 font-medium mt-0.5">Affirmative & Negative • Singular & Plural Trainer</p>
+                </div>
+            </div>
+
+            <!-- Score, Streak & Grammar Guide Trigger -->
+            <div class="flex items-center gap-2 sm:gap-4">
+                <!-- Streak Badge -->
+                <div class="flex items-center gap-1.5 bg-orange-50 border border-orange-200 px-3 py-1.5 rounded-xl" title="Current Streak">
+                    <span class="text-base">🔥</span>
+                    <span id="streak-display" class="font-display font-extrabold text-orange-600 text-sm sm:text-base">0</span>
+                </div>
+
+                <!-- Score Badge -->
+                <div class="flex items-center gap-1.5 bg-emerald-50 border border-emerald-200 px-3 py-1.5 rounded-xl" title="Total Points">
+                    <span class="text-base">⭐</span>
+                    <span id="score-display" class="font-display font-extrabold text-emerald-700 text-sm sm:text-base">0</span>
+                </div>
+
+                <!-- Grammar Cheat Sheet Button -->
+                <button onclick="toggleGrammarModal(true)" class="flex items-center gap-1.5 bg-indigo-50 hover:bg-indigo-100 text-indigo-700 border border-indigo-200 px-3 py-1.5 rounded-xl font-semibold text-xs sm:text-sm transition cursor-pointer">
+                    <span>📘</span>
+                    <span class="hidden sm:inline">Grammar Cheat Sheet</span>
+                    <span class="sm:hidden">Cheat Sheet</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Progress Bar -->
+        <div class="w-full bg-slate-100 h-2.5">
+            <div id="progress-bar" class="bg-emerald-500 h-2.5 transition-all duration-500 rounded-r-full" style="width: 0%"></div>
+        </div>
+    </header>
+
+    <!-- Main Game Container -->
+    <main class="flex-grow max-w-3xl w-full mx-auto px-4 py-6 sm:py-8 flex flex-col justify-center">
+
+        <!-- Mode Selector, Category Filter & Round Counter Bar -->
+        <div id="game-controls-bar" class="flex flex-col gap-3 mb-5">
+            <div class="flex flex-wrap items-center justify-between gap-3">
+                <!-- Game Mode Toggle -->
+                <div class="inline-flex bg-slate-200/80 p-1 rounded-2xl border border-slate-300/60">
+                    <button id="mode-quick-btn" onclick="switchGameMode('quick')" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-slate-800 shadow-sm">
+                        ⚡ 4-Choice Fill
+                    </button>
+                    <button id="mode-builder-btn" onclick="switchGameMode('builder')" class="px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900">
+                        🧩 Full Sentence Builder
+                    </button>
+                </div>
+
+                <!-- Round Counter -->
+                <div class="text-xs sm:text-sm font-bold text-slate-500 bg-white px-3.5 py-1.5 rounded-xl border border-slate-200 shadow-xs">
+                    Question <span id="current-q-num" class="text-slate-800">1</span> of <span id="total-q-num">10</span>
+                </div>
+            </div>
+
+            <!-- Polarity / Category Filter Bar -->
+            <div class="flex flex-wrap items-center gap-1.5 bg-white p-1.5 rounded-2xl border border-slate-200/90 shadow-2xs">
+                <span class="text-[11px] font-bold uppercase tracking-wider text-slate-400 px-2">Focus:</span>
+                <button data-filter="all" onclick="setPolarityFilter('all')" class="filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer bg-indigo-600 text-white shadow-2xs">
+                    All (Mixed)
+                </button>
+                <button data-filter="likes" onclick="setPolarityFilter('likes')" class="filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    👍 Likes Only (Me gusta/n)
+                </button>
+                <button data-filter="dislikes" onclick="setPolarityFilter('dislikes')" class="filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    👎 Dislikes Only (No me gusta/n)
+                </button>
+                <button data-filter="mixed" onclick="setPolarityFilter('mixed')" class="filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100">
+                    🔀 Balanced Mix (5 Likes + 5 Dislikes)
+                </button>
+            </div>
+        </div>
+
+        <!-- Active Gameplay Card -->
+        <div id="gameplay-card" class="bg-white rounded-3xl border-2 border-slate-200/90 shadow-sm p-5 sm:p-8 transition-all">
+            
+            <!-- Prompt Header: Visual Cue + English Meaning + Audio -->
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-4 pb-6 border-b border-slate-100">
+                <div class="flex items-center gap-4 text-center sm:text-left">
+                    <div id="prompt-emoji" class="w-16 h-16 sm:w-20 sm:h-20 rounded-2xl bg-amber-50 border-2 border-amber-200/70 flex items-center justify-center text-4xl sm:text-5xl shrink-0 shadow-xs">
+                        🌮
+                    </div>
+                    <div>
+                        <div class="flex flex-wrap items-center justify-center sm:justify-start gap-1.5 mb-1.5">
+                            <span id="polarity-badge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800">
+                                👍 Affirmative (Like)
+                            </span>
+                            <span id="category-badge" class="inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-indigo-100 text-indigo-800">
+                                Plural Noun
+                            </span>
+                        </div>
+                        <h2 id="english-prompt" class="text-xl sm:text-2xl font-display font-extrabold text-slate-800">
+                            "I like tacos."
+                        </h2>
+                        <p id="english-literal-hint" class="text-xs sm:text-sm text-slate-500 mt-0.5">
+                            Literal Spanish logic: <span class="italic font-medium text-slate-600">"Tacos are pleasing to me."</span>
+                        </p>
+                    </div>
+                </div>
+
+                <!-- Audio & Hint Buttons -->
+                <div class="flex items-center gap-2 shrink-0">
+                    <button onclick="speakCurrentTarget()" class="p-3 rounded-2xl bg-sky-50 hover:bg-sky-100 text-sky-600 border border-sky-200 transition cursor-pointer flex items-center gap-1.5 font-semibold text-xs" title="Listen to Spanish pronunciation">
+                        <svg xmlns="http://www.w3.org/2000/svg" class="w-5 h-5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="11 5 6 9 2 9 2 15 6 15 11 19 11 5"></polygon><path d="M15.54 8.46a5 5 0 0 1 0 7.07"></path><path d="M19.07 4.93a10 10 0 0 1 0 14.14"></path></svg>
+                        <span>Listen</span>
+                    </button>
+                    <button id="hint-btn" onclick="revealHint()" class="p-3 rounded-2xl bg-amber-50 hover:bg-amber-100 text-amber-700 border border-amber-200 transition cursor-pointer flex items-center gap-1.5 font-semibold text-xs" title="Show grammar clue">
+                        <span>💡</span>
+                        <span>Hint</span>
+                    </button>
+                </div>
+            </div>
+
+            <!-- Optional Hint Banner -->
+            <div id="hint-banner" class="hidden mt-4 p-3.5 rounded-2xl bg-amber-50/90 border border-amber-200 text-amber-900 text-xs sm:text-sm flex items-start gap-2.5 animate-pop">
+                <span class="text-base">🔎</span>
+                <div id="hint-text" class="space-y-1">Look at the ending of the Spanish noun!</div>
+            </div>
+
+            <!-- Interactive Sentence Construction Area -->
+            <div class="my-7">
+                <p class="text-xs font-bold uppercase tracking-wider text-slate-400 mb-3 text-center">
+                    Click or drag tiles from the Word Bank below to build the Spanish sentence:
+                </p>
+
+                <!-- Sentence Slots Container -->
+                <div id="sentence-slots-container" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 p-4 sm:p-6 rounded-2xl bg-slate-50 border-2 border-slate-200/80 min-h-[104px]">
+                    <!-- Dynamically populated slots -->
+                </div>
+            </div>
+
+            <!-- Interactive Word Bank -->
+            <div class="mt-6">
+                <div class="flex items-center justify-between mb-2.5">
+                    <span class="text-xs font-bold uppercase tracking-wider text-slate-500 flex items-center gap-1.5">
+                        <span>🗂️</span> Word Bank
+                    </span>
+                    <button onclick="clearCurrentSlots()" class="text-xs font-semibold text-slate-400 hover:text-slate-600 transition cursor-pointer">
+                        ↺ Clear Slots
+                    </button>
+                </div>
+
+                <div id="word-bank-container" class="flex flex-wrap items-center justify-center gap-2.5 sm:gap-3 p-4 rounded-2xl bg-slate-100/70 border border-slate-200/80 min-h-[84px]">
+                    <!-- Dynamically populated word tiles -->
+                </div>
+            </div>
+
+            <!-- Action Button Row -->
+            <div class="mt-7 flex items-center justify-end gap-3">
+                <button id="check-btn" onclick="checkAnswer()" disabled class="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-display font-extrabold text-white text-base sm:text-lg btn-tactile btn-primary disabled:opacity-40 disabled:cursor-not-allowed cursor-pointer">
+                    Check Answer
+                </button>
+            </div>
+        </div>
+
+        <!-- End-of-Round Summary Screen (Hidden initially) -->
+        <div id="summary-card" class="hidden bg-white rounded-3xl border-2 border-slate-200 shadow-sm p-6 sm:p-10 text-center animate-pop">
+            <div class="w-20 h-20 mx-auto rounded-3xl bg-amber-100 text-5xl flex items-center justify-center mb-4 shadow-xs">
+                🏆
+            </div>
+            <h2 class="text-2xl sm:text-3xl font-display font-black text-slate-800">
+                ¡Excelente Trabajo!
+            </h2>
+            <p class="text-slate-500 mt-1 text-sm sm:text-base">
+                You completed the <span class="font-semibold text-slate-700">¡Me Gusta! vs. ¡No Me Gusta!</span> challenge!
+            </p>
+
+            <!-- Stats Grid -->
+            <div class="grid grid-cols-3 gap-3 sm:gap-4 my-7 max-w-md mx-auto">
+                <div class="p-4 rounded-2xl bg-emerald-50 border border-emerald-200">
+                    <div class="text-xs font-bold text-emerald-600 uppercase">Score</div>
+                    <div id="final-score" class="text-2xl font-display font-black text-emerald-700 mt-0.5">0</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-sky-50 border border-sky-200">
+                    <div class="text-xs font-bold text-sky-600 uppercase">Accuracy</div>
+                    <div id="final-accuracy" class="text-2xl font-display font-black text-sky-700 mt-0.5">100%</div>
+                </div>
+                <div class="p-4 rounded-2xl bg-orange-50 border border-orange-200">
+                    <div class="text-xs font-bold text-orange-600 uppercase">Best Streak</div>
+                    <div id="final-streak" class="text-2xl font-display font-black text-orange-600 mt-0.5">0</div>
+                </div>
+            </div>
+
+            <!-- Missed Items Review Section -->
+            <div id="review-section" class="hidden text-left max-w-xl mx-auto mb-7">
+                <h3 class="text-sm font-bold uppercase tracking-wider text-slate-500 mb-3">
+                    📝 Review & Learn From Mistakes
+                </h3>
+                <div id="missed-list" class="space-y-2.5 max-h-60 overflow-y-auto pr-1">
+                    <!-- Populated with missed questions -->
+                </div>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-center justify-center gap-3">
+                <button onclick="restartGame()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-display font-extrabold text-white text-base btn-tactile btn-primary cursor-pointer">
+                    🔄 Play Again (Shuffled)
+                </button>
+                <button onclick="toggleModeAndRestart()" class="w-full sm:w-auto px-6 py-3.5 rounded-2xl font-display font-extrabold text-white text-base btn-tactile btn-secondary cursor-pointer">
+                    🧩 Try Other Game Mode
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- Bottom Feedback Drawer (Slides up when user checks answer) -->
+    <div id="feedback-drawer" class="fixed inset-x-0 bottom-0 z-40 transform translate-y-full transition-transform duration-300 ease-out border-t-2 shadow-2xl">
+        <div class="max-w-3xl mx-auto px-4 py-5 sm:py-6 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+            <div class="flex items-start gap-3.5">
+                <div id="feedback-icon" class="w-11 h-11 rounded-2xl flex items-center justify-center text-2xl shrink-0 font-bold">
+                    ✓
+                </div>
+                <div>
+                    <div class="flex items-center gap-2 flex-wrap">
+                        <h3 id="feedback-title" class="font-display font-black text-lg sm:text-xl">
+                            ¡Correcto!
+                        </h3>
+                        <button onclick="speakCurrentTarget()" class="text-xs font-bold px-2.5 py-1 rounded-lg bg-white/80 hover:bg-white border border-black/10 transition cursor-pointer flex items-center gap-1">
+                            🔊 Hear Sentence
+                        </button>
+                    </div>
+                    <p id="feedback-explanation" class="text-sm font-medium mt-1 leading-relaxed">
+                        Explanation goes here.
+                    </p>
+                </div>
+            </div>
+
+            <button id="next-btn" onclick="nextQuestion()" class="w-full sm:w-auto px-8 py-3.5 rounded-2xl font-display font-extrabold text-white text-base btn-tactile shrink-0 cursor-pointer">
+                Continue →
+            </button>
+        </div>
+    </div>
+
+    <!-- Beginner's Grammar Guide Modal -->
+    <div id="grammar-modal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+        <div class="bg-white rounded-3xl max-w-2xl w-full p-6 sm:p-7 border-2 border-slate-200 shadow-xl animate-pop max-h-[90vh] overflow-y-auto">
+            <div class="flex items-center justify-between pb-4 border-b border-slate-100">
+                <div class="flex items-center gap-2.5">
+                    <span class="text-2xl">📘</span>
+                    <h2 class="text-xl font-display font-black text-slate-800">Grammar Cheat Sheet: Me Gusta vs. No Me Gusta</h2>
+                </div>
+                <button onclick="toggleGrammarModal(false)" class="w-8 h-8 rounded-full bg-slate-100 hover:bg-slate-200 flex items-center justify-center text-slate-600 font-bold cursor-pointer">
+                    ✕
+                </button>
+            </div>
+
+            <div class="mt-4 space-y-4 text-sm text-slate-600 leading-relaxed">
+                <div class="p-3.5 rounded-2xl bg-indigo-50/80 border border-indigo-200 text-indigo-950">
+                    <p class="font-bold text-indigo-800 mb-1">💡 Rule #1: Match the Verb to WHAT Is Liked</p>
+                    <p>In Spanish, <strong>gustar</strong> literally means <em>"to be pleasing."</em> So <strong>gusta</strong> vs. <strong>gustan</strong> depends on whether the thing (or action) is singular or plural.</p>
+                </div>
+
+                <div class="p-3.5 rounded-2xl bg-rose-50/80 border border-rose-200 text-rose-950">
+                    <p class="font-bold text-rose-800 mb-1">🚫 Rule #2: Making It Negative Is Easy!</p>
+                    <p>To say <strong>"I don't like..."</strong>, simply place <strong>"No"</strong> right in front of <strong>"me"</strong>: <code class="bg-white px-1.5 py-0.5 rounded font-bold text-rose-700 border border-rose-200">No me gusta...</code> or <code class="bg-white px-1.5 py-0.5 rounded font-bold text-rose-700 border border-rose-200">No me gustan...</code></p>
+                </div>
+
+                <!-- Visual Examples Table -->
+                <div class="overflow-x-auto rounded-2xl border border-slate-200">
+                    <table class="w-full text-left border-collapse text-xs sm:text-sm">
+                        <thead>
+                            <tr class="bg-slate-100 text-slate-700 border-b border-slate-200">
+                                <th class="py-2.5 px-3 font-extrabold">Form</th>
+                                <th class="py-2.5 px-3 font-extrabold">When to Use</th>
+                                <th class="py-2.5 px-3 font-extrabold">Spanish Example & Literal Logic</th>
+                            </tr>
+                        </thead>
+                        <tbody class="divide-y divide-slate-100">
+                            <tr class="bg-emerald-50/40">
+                                <td class="py-2.5 px-3 font-display font-black text-emerald-700 whitespace-nowrap">Me gusta</td>
+                                <td class="py-2.5 px-3">👍 Like + <strong>1 thing</strong> (<em>el/la</em>) OR <strong>Action</strong> (<em>-ar/-er/-ir</em>)</td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-800">Me gusta el café. / Me gusta bailar.</div>
+                                    <div class="text-xs text-slate-500 italic">"Coffee pleases me." / "Dancing pleases me."</div>
+                                </td>
+                            </tr>
+                            <tr class="bg-sky-50/40">
+                                <td class="py-2.5 px-3 font-display font-black text-sky-700 whitespace-nowrap">Me gustan</td>
+                                <td class="py-2.5 px-3">👍 Like + <strong>2+ things</strong> (<em>los/las</em>, usually ends in <em>-s</em>)</td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-800">Me gustan los tacos.</div>
+                                    <div class="text-xs text-slate-500 italic">"Tacos please me."</div>
+                                </td>
+                            </tr>
+                            <tr class="bg-amber-50/40">
+                                <td class="py-2.5 px-3 font-display font-black text-amber-800 whitespace-nowrap">No me gusta</td>
+                                <td class="py-2.5 px-3">👎 Dislike + <strong>1 thing</strong> OR <strong>Action</strong></td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-800">No me gusta la lluvia. / No me gusta madrugar.</div>
+                                    <div class="text-xs text-slate-500 italic">"Rain does not please me."</div>
+                                </td>
+                            </tr>
+                            <tr class="bg-rose-50/40">
+                                <td class="py-2.5 px-3 font-display font-black text-rose-700 whitespace-nowrap">No me gustan</td>
+                                <td class="py-2.5 px-3">👎 Dislike + <strong>2+ things</strong> (<em>los/las</em>)</td>
+                                <td class="py-2.5 px-3">
+                                    <div class="font-bold text-slate-800">No me gustan las arañas.</div>
+                                    <div class="text-xs text-slate-500 italic">"Spiders do not please me."</div>
+                                </td>
+                            </tr>
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+            <button onclick="toggleGrammarModal(false)" class="mt-6 w-full py-3 rounded-2xl font-display font-extrabold text-white btn-tactile btn-primary cursor-pointer">
+                Got it! Let's Play
+            </button>
+        </div>
+    </div>
+
+    <script>
+        /**
+         * Rich 24-Item Question Bank covering all four forms:
+         * - "Me gusta" (Affirmative + Singular Noun or Infinitive Verb)
+         * - "Me gustan" (Affirmative + Plural Noun)
+         * - "No me gusta" (Negative + Singular Noun or Infinitive Verb)
+         * - "No me gustan" (Negative + Plural Noun)
+         */
+        const QUESTION_BANK = [
+            // --- AFFIRMATIVE SINGULAR NOUNS ("Me gusta") ---
+            {
+                id: 1,
+                polarity: "likes",
+                category: "Singular Noun",
+                emoji: "☕",
+                english: "I like coffee.",
+                literal: "Coffee pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "el café",
+                fullSpanish: "Me gusta el café.",
+                hint: "Polarity: Affirmative ('I like') • Number: Singular ('el café' = 1 item) → Me gusta.",
+                explanation: "'El café' is a singular noun, and 'I like' is affirmative, so we use 'Me gusta'.",
+                distractorObjects: ["los cafés", "las arañas"]
+            },
+            {
+                id: 2,
+                polarity: "likes",
+                category: "Singular Noun",
+                emoji: "🍕",
+                english: "I like pizza.",
+                literal: "Pizza pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "la pizza",
+                fullSpanish: "Me gusta la pizza.",
+                hint: "Polarity: Affirmative ('I like') • Number: Singular ('la pizza' uses singular 'la') → Me gusta.",
+                explanation: "'La pizza' is singular, so we use 'Me gusta'.",
+                distractorObjects: ["las pizzas", "los gatos"]
+            },
+            {
+                id: 3,
+                polarity: "likes",
+                category: "Singular Noun",
+                emoji: "🎵",
+                english: "I like music.",
+                literal: "Music pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "la música",
+                fullSpanish: "Me gusta la música.",
+                hint: "Polarity: Affirmative ('I like') • Number: Singular ('la música' has no -s ending) → Me gusta.",
+                explanation: "'La música' is singular, so we use 'Me gusta'.",
+                distractorObjects: ["las canciones", "los zapatos"]
+            },
+            {
+                id: 4,
+                polarity: "likes",
+                category: "Singular Noun",
+                emoji: "🍫",
+                english: "I like chocolate.",
+                literal: "Chocolate pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "el chocolate",
+                fullSpanish: "Me gusta el chocolate.",
+                hint: "Polarity: Affirmative ('I like') • Number: Singular ('el chocolate') → Me gusta.",
+                explanation: "'El chocolate' is a singular noun, so we use 'Me gusta'.",
+                distractorObjects: ["los dulces", "las frutas"]
+            },
+
+            // --- AFFIRMATIVE PLURAL NOUNS ("Me gustan") ---
+            {
+                id: 5,
+                polarity: "likes",
+                category: "Plural Noun",
+                emoji: "🌮",
+                english: "I like tacos.",
+                literal: "Tacos please me.",
+                verbPart: "Me gustan",
+                verbTokens: ["Me", "gustan"],
+                objectPart: "los tacos",
+                fullSpanish: "Me gustan los tacos.",
+                hint: "Polarity: Affirmative ('I like') • Number: Plural ('los tacos' ends in -s) → Me gustan.",
+                explanation: "'Los tacos' is plural (more than one taco), so we add -n: 'Me gustan'.",
+                distractorObjects: ["el taco", "la lluvia"]
+            },
+            {
+                id: 6,
+                polarity: "likes",
+                category: "Plural Noun",
+                emoji: "🐱",
+                english: "I like cats.",
+                literal: "Cats please me.",
+                verbPart: "Me gustan",
+                verbTokens: ["Me", "gustan"],
+                objectPart: "los gatos",
+                fullSpanish: "Me gustan los gatos.",
+                hint: "Polarity: Affirmative ('I like') • Number: Plural ('los gatos' = multiple cats) → Me gustan.",
+                explanation: "'Los gatos' is plural, so we use 'Me gustan'.",
+                distractorObjects: ["el gato", "la pizza"]
+            },
+            {
+                id: 7,
+                polarity: "likes",
+                category: "Plural Noun",
+                emoji: "🍎",
+                english: "I like apples.",
+                literal: "Apples please me.",
+                verbPart: "Me gustan",
+                verbTokens: ["Me", "gustan"],
+                objectPart: "las manzanas",
+                fullSpanish: "Me gustan las manzanas.",
+                hint: "Polarity: Affirmative ('I like') • Number: Plural ('las manzanas' uses plural 'las' + '-s') → Me gustan.",
+                explanation: "'Las manzanas' is a plural noun, so we use 'Me gustan'.",
+                distractorObjects: ["la manzana", "el café"]
+            },
+            {
+                id: 8,
+                polarity: "likes",
+                category: "Plural Noun",
+                emoji: "👟",
+                english: "I like shoes.",
+                literal: "Shoes please me.",
+                verbPart: "Me gustan",
+                verbTokens: ["Me", "gustan"],
+                objectPart: "los zapatos",
+                fullSpanish: "Me gustan los zapatos.",
+                hint: "Polarity: Affirmative ('I like') • Number: Plural ('los zapatos' ends in -s) → Me gustan.",
+                explanation: "'Los zapatos' is plural, so we use 'Me gustan'.",
+                distractorObjects: ["el zapato", "el invierno"]
+            },
+
+            // --- AFFIRMATIVE ACTIONS / INFINITIVE VERBS ("Me gusta") ---
+            {
+                id: 9,
+                polarity: "likes",
+                category: "Action / Verb",
+                emoji: "💃",
+                english: "I like to dance.",
+                literal: "Dancing pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "bailar",
+                fullSpanish: "Me gusta bailar.",
+                hint: "Polarity: Affirmative ('I like') • Type: Action/Verb ('bailar' ends in -ar; verbs ALWAYS take singular!) → Me gusta.",
+                explanation: "'Bailar' (to dance) is an infinitive verb. Actions always use singular 'Me gusta'.",
+                distractorObjects: ["los bailes", "las arañas"]
+            },
+            {
+                id: 10,
+                polarity: "likes",
+                category: "Action / Verb",
+                emoji: "✈️",
+                english: "I like to travel.",
+                literal: "Traveling pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "viajar",
+                fullSpanish: "Me gusta viajar.",
+                hint: "Polarity: Affirmative ('I like') • Type: Action/Verb ('viajar' = to travel, always singular) → Me gusta.",
+                explanation: "With infinitive verbs like 'viajar', always use singular 'Me gusta'.",
+                distractorObjects: ["los viajes", "el lunes"]
+            },
+            {
+                id: 11,
+                polarity: "likes",
+                category: "Action / Verb",
+                emoji: "🍳",
+                english: "I like to cook.",
+                literal: "Cooking pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "cocinar",
+                fullSpanish: "Me gusta cocinar.",
+                hint: "Polarity: Affirmative ('I like') • Type: Action/Verb ('cocinar' ends in -ar) → Me gusta.",
+                explanation: "'Cocinar' is an action, so we use singular 'Me gusta'.",
+                distractorObjects: ["los tacos", "la lluvia"]
+            },
+            {
+                id: 12,
+                polarity: "likes",
+                category: "Action / Verb",
+                emoji: "🏊",
+                english: "I like to swim.",
+                literal: "Swimming pleases me.",
+                verbPart: "Me gusta",
+                verbTokens: ["Me", "gusta"],
+                objectPart: "nadar",
+                fullSpanish: "Me gusta nadar.",
+                hint: "Polarity: Affirmative ('I like') • Type: Action/Verb ('nadar' = to swim) → Me gusta.",
+                explanation: "Actions/verbs always take singular 'Me gusta', never 'Me gustan'.",
+                distractorObjects: ["los gatos", "las películas"]
+            },
+
+            // --- NEGATIVE SINGULAR NOUNS ("No me gusta") ---
+            {
+                id: 13,
+                polarity: "dislikes",
+                category: "Singular Noun",
+                emoji: "🌧️",
+                english: "I don't like rain.",
+                literal: "Rain does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "la lluvia",
+                fullSpanish: "No me gusta la lluvia.",
+                hint: "Polarity: Negative ('I don't like' → start with 'No') • Number: Singular ('la lluvia') → No me gusta.",
+                explanation: "'La lluvia' is singular, and 'I don't like' puts 'No' in front → 'No me gusta la lluvia'.",
+                distractorObjects: ["las lluvias", "los tacos"]
+            },
+            {
+                id: 14,
+                polarity: "dislikes",
+                category: "Singular Noun",
+                emoji: "🥶",
+                english: "I don't like winter.",
+                literal: "Winter does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "el invierno",
+                fullSpanish: "No me gusta el invierno.",
+                hint: "Polarity: Negative ('No' at the start) • Number: Singular ('el invierno') → No me gusta.",
+                explanation: "'El invierno' is singular and negative → 'No me gusta el invierno'.",
+                distractorObjects: ["los inviernos", "las arañas"]
+            },
+            {
+                id: 15,
+                polarity: "dislikes",
+                category: "Singular Noun",
+                emoji: "📅",
+                english: "I don't like Monday.",
+                literal: "Monday does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "el lunes",
+                fullSpanish: "No me gusta el lunes.",
+                hint: "Watch out! Even though 'lunes' ends in -s, 'el' tells you it is ONE day (singular) → No me gusta.",
+                explanation: "'El lunes' is singular (indicated by 'el'), so we say 'No me gusta el lunes'.",
+                distractorObjects: ["los lunes", "la pizza"]
+            },
+            {
+                id: 16,
+                polarity: "dislikes",
+                category: "Singular Noun",
+                emoji: "🥦",
+                english: "I don't like broccoli.",
+                literal: "Broccoli does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "el brócoli",
+                fullSpanish: "No me gusta el brócoli.",
+                hint: "Polarity: Negative ('No me...') • Number: Singular ('el brócoli') → No me gusta.",
+                explanation: "'El brócoli' is singular and negative → 'No me gusta el brócoli'.",
+                distractorObjects: ["los vegetales", "las manzanas"]
+            },
+
+            // --- NEGATIVE PLURAL NOUNS ("No me gustan") ---
+            {
+                id: 17,
+                polarity: "dislikes",
+                category: "Plural Noun",
+                emoji: "🕷️",
+                english: "I don't like spiders.",
+                literal: "Spiders do not please me.",
+                verbPart: "No me gustan",
+                verbTokens: ["No", "me", "gustan"],
+                objectPart: "las arañas",
+                fullSpanish: "No me gustan las arañas.",
+                hint: "Polarity: Negative ('No') • Number: Plural ('las arañas' uses 'las' + '-s') → No me gustan.",
+                explanation: "'Las arañas' is plural, and 'I don't like' uses 'No' in front → 'No me gustan las arañas'.",
+                distractorObjects: ["la araña", "el café"]
+            },
+            {
+                id: 18,
+                polarity: "dislikes",
+                category: "Plural Noun",
+                emoji: "👻",
+                english: "I don't like horror movies.",
+                literal: "Horror movies do not please me.",
+                verbPart: "No me gustan",
+                verbTokens: ["No", "me", "gustan"],
+                objectPart: "las películas de terror",
+                fullSpanish: "No me gustan las películas de terror.",
+                hint: "Polarity: Negative ('No') • Number: Plural ('las películas' = multiple movies) → No me gustan.",
+                explanation: "'Las películas de terror' is plural, so we use 'No me gustan'.",
+                distractorObjects: ["la película", "el invierno"]
+            },
+            {
+                id: 19,
+                polarity: "dislikes",
+                category: "Plural Noun",
+                emoji: "🦟",
+                english: "I don't like mosquitoes.",
+                literal: "Mosquitoes do not please me.",
+                verbPart: "No me gustan",
+                verbTokens: ["No", "me", "gustan"],
+                objectPart: "los mosquitos",
+                fullSpanish: "No me gustan los mosquitos.",
+                hint: "Polarity: Negative ('No') • Number: Plural ('los mosquitos' ends in -s) → No me gustan.",
+                explanation: "'Los mosquitos' is plural and negative → 'No me gustan los mosquitos'.",
+                distractorObjects: ["el mosquito", "la música"]
+            },
+            {
+                id: 20,
+                polarity: "dislikes",
+                category: "Plural Noun",
+                emoji: "📝",
+                english: "I don't like exams.",
+                literal: "Exams do not please me.",
+                verbPart: "No me gustan",
+                verbTokens: ["No", "me", "gustan"],
+                objectPart: "los exámenes",
+                fullSpanish: "No me gustan los exámenes.",
+                hint: "Polarity: Negative ('No') • Number: Plural ('los exámenes' = multiple exams) → No me gustan.",
+                explanation: "'Los exámenes' is plural, so we use 'No me gustan'.",
+                distractorObjects: ["el examen", "la lluvia"]
+            },
+
+            // --- NEGATIVE ACTIONS / INFINITIVE VERBS ("No me gusta") ---
+            {
+                id: 21,
+                polarity: "dislikes",
+                category: "Action / Verb",
+                emoji: "⏰",
+                english: "I don't like waking up early.",
+                literal: "Waking up early does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "madrugar",
+                fullSpanish: "No me gusta madrugar.",
+                hint: "Polarity: Negative ('No') • Type: Action/Verb ('madrugar' = to wake up early, always singular) → No me gusta.",
+                explanation: "'Madrugar' is an infinitive verb (action), so even when negative it stays singular: 'No me gusta madrugar'.",
+                distractorObjects: ["las mañanas", "los lunes"]
+            },
+            {
+                id: 22,
+                polarity: "dislikes",
+                category: "Action / Verb",
+                emoji: "📚",
+                english: "I don't like to study.",
+                literal: "Studying does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "estudiar",
+                fullSpanish: "No me gusta estudiar.",
+                hint: "Polarity: Negative ('No') • Type: Action/Verb ('estudiar' ends in -ar) → No me gusta.",
+                explanation: "'Estudiar' is an action, so we use singular 'No me gusta'.",
+                distractorObjects: ["los exámenes", "las tareas"]
+            },
+            {
+                id: 23,
+                polarity: "dislikes",
+                category: "Action / Verb",
+                emoji: "🧹",
+                english: "I don't like to clean.",
+                literal: "Cleaning does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "limpiar",
+                fullSpanish: "No me gusta limpiar.",
+                hint: "Polarity: Negative ('No') • Type: Action/Verb ('limpiar' = to clean, always singular) → No me gusta.",
+                explanation: "Actions/verbs always take singular 'gusta', so 'I don't like to clean' is 'No me gusta limpiar'.",
+                distractorObjects: ["los platos", "el invierno"]
+            },
+            {
+                id: 24,
+                polarity: "dislikes",
+                category: "Action / Verb",
+                emoji: "⏳",
+                english: "I don't like to wait.",
+                literal: "Waiting does not please me.",
+                verbPart: "No me gusta",
+                verbTokens: ["No", "me", "gusta"],
+                objectPart: "esperar",
+                fullSpanish: "No me gusta esperar.",
+                hint: "Polarity: Negative ('No') • Type: Action/Verb ('esperar' ends in -ar) → No me gusta.",
+                explanation: "'Esperar' is an infinitive verb, so we use 'No me gusta esperar'.",
+                distractorObjects: ["las filas", "los minutos"]
+            }
+        ];
+
+        const ROUND_LENGTH = 10;
+
+        // Game State
+        let gameMode = 'quick'; // 'quick' (4-Choice Fill) or 'builder' (Full Sentence Builder)
+        let polarityFilter = 'all'; // 'all' | 'likes' | 'dislikes' | 'mixed'
+        let questions = [];
+        let currentIndex = 0;
+        let score = 0;
+        let streak = 0;
+        let bestStreak = 0;
+        let correctCount = 0;
+        let missedQuestions = [];
+        let isAnswered = false;
+
+        // Current Round Slot State
+        let currentSlots = []; // Array of null or tile objects
+        let currentTiles = []; // Word bank tile objects { id, text, used }
+        let draggedTileId = null;
+
+        // Sound Synthesizer (Tone.js)
+        let synth = null;
+        function initAudio() {
+            if (!synth && typeof Tone !== 'undefined') {
+                synth = new Tone.PolySynth(Tone.Synth).toDestination();
+                synth.volume.value = -10;
+            }
+        }
+
+        function playSound(type) {
+            try {
+                initAudio();
+                if (!synth) return;
+                if (Tone.context.state !== 'running') Tone.start();
+
+                if (type === 'click') {
+                    synth.triggerAttackRelease("C5", "32n");
+                } else if (type === 'correct') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("C5", "16n", now);
+                    synth.triggerAttackRelease("E5", "16n", now + 0.08);
+                    synth.triggerAttackRelease("G5", "8n", now + 0.16);
+                } else if (type === 'wrong') {
+                    const now = Tone.now();
+                    synth.triggerAttackRelease("E3", "16n", now);
+                    synth.triggerAttackRelease("Eb3", "8n", now + 0.12);
+                }
+            } catch (e) {
+                // Ignore audio errors if blocked by browser autoplay policy
+            }
+        }
+
+        // Text-to-Speech in Spanish
+        function speakSpanish(text) {
+            if (!('speechSynthesis' in window)) return;
+            window.speechSynthesis.cancel();
+            const utterance = new SpeechSynthesisUtterance(text);
+            utterance.lang = 'es-ES';
+            utterance.rate = 0.9; // Slightly slower for learners
+            window.speechSynthesis.speak(utterance);
+        }
+
+        function speakCurrentTarget() {
+            const q = questions[currentIndex];
+            if (!q) return;
+            // Before answering, speak the noun/verb phrase so we don't give away gusta vs gustan,
+            // or speak the full sentence once answered!
+            if (isAnswered) {
+                speakSpanish(q.fullSpanish);
+            } else {
+                speakSpanish(q.objectPart);
+            }
+        }
+
+        // Utility: Shuffle array
+        function shuffle(arr) {
+            const copy = [...arr];
+            for (let i = copy.length - 1; i > 0; i--) {
+                const j = Math.floor(Math.random() * (i + 1));
+                [copy[i], copy[j]] = [copy[j], copy[i]];
+            }
+            return copy;
+        }
+
+        // Initialize or Restart Game
+        function startGame() {
+            let pool = [];
+            if (polarityFilter === 'likes') {
+                pool = shuffle(QUESTION_BANK.filter(q => q.polarity === 'likes'));
+            } else if (polarityFilter === 'dislikes') {
+                pool = shuffle(QUESTION_BANK.filter(q => q.polarity === 'dislikes'));
+            } else if (polarityFilter === 'mixed') {
+                const likes = shuffle(QUESTION_BANK.filter(q => q.polarity === 'likes')).slice(0, 5);
+                const dislikes = shuffle(QUESTION_BANK.filter(q => q.polarity === 'dislikes')).slice(0, 5);
+                pool = shuffle([...likes, ...dislikes]);
+            } else {
+                pool = shuffle(QUESTION_BANK);
+            }
+
+            questions = pool.slice(0, Math.min(ROUND_LENGTH, pool.length));
+            currentIndex = 0;
+            score = 0;
+            streak = 0;
+            bestStreak = 0;
+            correctCount = 0;
+            missedQuestions = [];
+            isAnswered = false;
+
+            document.getElementById('gameplay-card').classList.remove('hidden');
+            document.getElementById('game-controls-bar').classList.remove('hidden');
+            document.getElementById('summary-card').classList.add('hidden');
+            hideFeedbackDrawer();
+
+            updateStatsUI();
+            loadQuestion();
+        }
+
+        function setPolarityFilter(filter) {
+            if (polarityFilter === filter) return;
+            polarityFilter = filter;
+            playSound('click');
+
+            document.querySelectorAll('.filter-pill').forEach(btn => {
+                if (btn.dataset.filter === filter) {
+                    btn.className = "filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer bg-indigo-600 text-white shadow-2xs";
+                } else {
+                    btn.className = "filter-pill px-3 py-1 rounded-xl text-xs font-bold transition cursor-pointer text-slate-600 hover:bg-slate-100";
+                }
+            });
+
+            startGame();
+        }
+
+        function restartGame() {
+            playSound('click');
+            startGame();
+        }
+
+        function toggleModeAndRestart() {
+            const nextMode = gameMode === 'quick' ? 'builder' : 'quick';
+            switchGameMode(nextMode);
+        }
+
+        // Switch between 4-Choice Fill and Full Sentence Builder
+        function switchGameMode(mode) {
+            if (gameMode === mode && currentIndex === 0 && !isAnswered) return;
+            gameMode = mode;
+            playSound('click');
+
+            const quickBtn = document.getElementById('mode-quick-btn');
+            const builderBtn = document.getElementById('mode-builder-btn');
+
+            if (mode === 'quick') {
+                quickBtn.className = "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-slate-800 shadow-sm";
+                builderBtn.className = "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900";
+            } else {
+                builderBtn.className = "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer bg-white text-slate-800 shadow-sm";
+                quickBtn.className = "px-3.5 py-1.5 rounded-xl text-xs sm:text-sm font-bold transition cursor-pointer text-slate-600 hover:text-slate-900";
+            }
+
+            startGame();
+        }
+
+        // Load Current Question into UI
+        function loadQuestion() {
+            isAnswered = false;
+            const q = questions[currentIndex];
+
+            // Reset Hint
+            document.getElementById('hint-banner').classList.add('hidden');
+            document.getElementById('hint-text').textContent = q.hint;
+
+            // Update Badges & Prompt Info
+            const polarityBadge = document.getElementById('polarity-badge');
+            if (q.polarity === 'likes') {
+                polarityBadge.className = "inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-emerald-100 text-emerald-800";
+                polarityBadge.textContent = "👍 Affirmative (Like)";
+            } else {
+                polarityBadge.className = "inline-block text-[11px] font-bold uppercase tracking-wider px-2.5 py-0.5 rounded-full bg-rose-100 text-rose-800";
+                polarityBadge.textContent = "👎 Negative (Don't Like)";
+            }
+
+            document.getElementById('category-badge').textContent = q.category;
+            document.getElementById('prompt-emoji').textContent = q.emoji;
+            document.getElementById('english-prompt').textContent = `"${q.english}"`;
+            document.getElementById('english-literal-hint').innerHTML = `Literal Spanish logic: <span class="italic font-medium text-slate-600">"${q.literal}"</span>`;
+            document.getElementById('current-q-num').textContent = currentIndex + 1;
+            document.getElementById('total-q-num').textContent = questions.length;
+
+            // Update Progress Bar
+            const pct = (currentIndex / questions.length) * 100;
+            document.getElementById('progress-bar').style.width = `${pct}%`;
+
+            // Configure Slots & Word Bank based on Game Mode
+            if (gameMode === 'quick') {
+                // 4-Choice Fill: Choose among all 4 forms ("Me gusta", "Me gustan", "No me gusta", "No me gustan")
+                currentSlots = [null];
+                const allFourOptions = ["Me gusta", "Me gustan", "No me gusta", "No me gustan"];
+
+                currentTiles = shuffle(allFourOptions).map((text, idx) => ({
+                    id: `tile-${idx}`,
+                    text,
+                    used: false
+                }));
+            } else {
+                // Full Sentence Builder: Individual scrambled tiles including "No", "Me", "gusta", "gustan", target object, and distractors
+                const expectedTokens = [...q.verbTokens, q.objectPart];
+                currentSlots = new Array(expectedTokens.length).fill(null);
+
+                const bankWords = [
+                    "No",
+                    "Me",
+                    "gusta",
+                    "gustan",
+                    q.objectPart,
+                    ...q.distractorObjects
+                ];
+
+                // Deduplicate & Shuffle
+                const uniqueWords = [...new Set(bankWords)];
+                currentTiles = shuffle(uniqueWords).map((text, idx) => ({
+                    id: `tile-${idx}`,
+                    text,
+                    used: false
+                }));
+            }
+
+            renderSlotsAndBank();
+        }
+
+        // Render Sentence Slots and Word Bank Tiles
+        function renderSlotsAndBank() {
+            const q = questions[currentIndex];
+            const slotsContainer = document.getElementById('sentence-slots-container');
+            const bankContainer = document.getElementById('word-bank-container');
+            slotsContainer.innerHTML = '';
+            bankContainer.innerHTML = '';
+
+            // 1. Render Slots
+            currentSlots.forEach((assignedTile, slotIdx) => {
+                const slotEl = document.createElement('div');
+                slotEl.dataset.slotIndex = slotIdx;
+
+                // Drag-and-drop target handlers
+                slotEl.ondragover = (e) => {
+                    e.preventDefault();
+                    if (!isAnswered) slotEl.classList.add('drag-over');
+                };
+                slotEl.ondragleave = () => slotEl.classList.remove('drag-over');
+                slotEl.ondrop = (e) => {
+                    e.preventDefault();
+                    slotEl.classList.remove('drag-over');
+                    if (isAnswered || !draggedTileId) return;
+                    assignTileToSlot(draggedTileId, slotIdx);
+                };
+
+                if (assignedTile) {
+                    slotEl.className = "word-tile selected-slot px-4 py-3 rounded-2xl font-display font-extrabold text-base sm:text-lg cursor-pointer animate-pop flex items-center gap-2";
+                    slotEl.innerHTML = `<span>${assignedTile.text}</span>`;
+                    if (!isAnswered) {
+                        slotEl.title = "Click to remove";
+                        slotEl.onclick = () => removeTileFromSlot(slotIdx);
+                    }
+                } else {
+                    const label = gameMode === 'quick'
+                        ? "Choose 1 of 4 forms..."
+                        : `Word ${slotIdx + 1}`;
+                    slotEl.className = "slot-box px-4 py-3 rounded-2xl flex items-center justify-center text-xs sm:text-sm font-bold text-slate-400";
+                    slotEl.style.minWidth = gameMode === 'quick' ? '175px' : '96px';
+                    slotEl.textContent = label;
+                }
+
+                slotsContainer.appendChild(slotEl);
+            });
+
+            // In 4-Choice Fill mode, append the fixed object noun/verb right after the blank slot
+            if (gameMode === 'quick') {
+                const staticObject = document.createElement('div');
+                staticObject.className = "px-4 py-3 rounded-2xl bg-white border-2 border-slate-200 font-display font-extrabold text-slate-800 text-base sm:text-lg shadow-xs flex items-center gap-2";
+                staticObject.innerHTML = `
+                    <span>${q.objectPart}.</span>
+                    <button onclick="speakSpanish('${q.objectPart.replace(/'/g, "\\'")}')" class="text-sky-500 hover:text-sky-700 text-sm cursor-pointer" title="Pronounce">🔊</button>
+                `;
+                slotsContainer.appendChild(staticObject);
+            } else {
+                const period = document.createElement('span');
+                period.className = "font-display font-black text-2xl text-slate-700";
+                period.textContent = ".";
+                slotsContainer.appendChild(period);
+            }
+
+            // 2. Render Word Bank Tiles
+            currentTiles.forEach(tile => {
+                const btn = document.createElement('button');
+                btn.type = "button";
+                btn.disabled = tile.used || isAnswered;
+                btn.draggable = !tile.used && !isAnswered;
+                btn.className = "word-tile px-4 py-2.5 sm:px-5 sm:py-3 rounded-2xl font-display font-extrabold text-slate-700 text-sm sm:text-base cursor-pointer";
+                btn.textContent = tile.text;
+
+                btn.onclick = () => {
+                    if (tile.used || isAnswered) return;
+                    // Find first empty slot
+                    const emptyIdx = currentSlots.findIndex(s => s === null);
+                    if (emptyIdx !== -1) {
+                        assignTileToSlot(tile.id, emptyIdx);
+                    } else if (currentSlots.length === 1) {
+                        // Replace single slot seamlessly in Quick Mode
+                        assignTileToSlot(tile.id, 0);
+                    }
+                };
+
+                btn.ondragstart = () => {
+                    draggedTileId = tile.id;
+                };
+
+                bankContainer.appendChild(btn);
+            });
+
+            // Enable/Disable Check Answer button
+            const allFilled = currentSlots.every(s => s !== null);
+            document.getElementById('check-btn').disabled = !allFilled || isAnswered;
+        }
+
+        function assignTileToSlot(tileId, slotIdx) {
+            const tile = currentTiles.find(t => t.id === tileId);
+            if (!tile) return;
+
+            // Free any existing tile in that slot
+            if (currentSlots[slotIdx]) {
+                currentSlots[slotIdx].used = false;
+            }
+
+            tile.used = true;
+            currentSlots[slotIdx] = tile;
+            playSound('click');
+            speakSpanish(tile.text);
+            renderSlotsAndBank();
+        }
+
+        function removeTileFromSlot(slotIdx) {
+            if (isAnswered || !currentSlots[slotIdx]) return;
+            currentSlots[slotIdx].used = false;
+            currentSlots[slotIdx] = null;
+            playSound('click');
+            renderSlotsAndBank();
+        }
+
+        function clearCurrentSlots() {
+            if (isAnswered) return;
+            currentSlots.forEach((tile, idx) => {
+                if (tile) tile.used = false;
+                currentSlots[idx] = null;
+            });
+            playSound('click');
+            renderSlotsAndBank();
+        }
+
+        function revealHint() {
+            playSound('click');
+            document.getElementById('hint-banner').classList.remove('hidden');
+        }
+
+        // Evaluate Player's Answer
+        function checkAnswer() {
+            if (isAnswered) return;
+            isAnswered = true;
+
+            const q = questions[currentIndex];
+            let isCorrect = false;
+            let userConstructed = "";
+
+            if (gameMode === 'quick') {
+                const chosenVerb = currentSlots[0]?.text || "";
+                isCorrect = (chosenVerb === q.verbPart);
+                userConstructed = `${chosenVerb} ${q.objectPart}.`;
+            } else {
+                const expectedTokens = [...q.verbTokens, q.objectPart];
+                const chosenTokens = currentSlots.map(s => s?.text || "");
+                isCorrect = expectedTokens.every((tok, idx) => tok.toLowerCase() === chosenTokens[idx].toLowerCase());
+                userConstructed = chosenTokens.join(' ') + ".";
+            }
+
+            renderSlotsAndBank();
+            speakSpanish(q.fullSpanish);
+
+            if (isCorrect) {
+                playSound('correct');
+                streak++;
+                if (streak > bestStreak) bestStreak = streak;
+                correctCount++;
+                const bonus = streak >= 3 ? 15 : 10;
+                score += bonus;
+                showFeedbackDrawer(true, `¡Correcto! (+${bonus} pts)`, `${q.fullSpanish} — ${q.explanation}`);
+            } else {
+                playSound('wrong');
+                streak = 0;
+                missedQuestions.push({
+                    question: q,
+                    userAnswer: userConstructed
+                });
+                document.getElementById('gameplay-card').classList.add('animate-shake');
+                setTimeout(() => document.getElementById('gameplay-card').classList.remove('animate-shake'), 350);
+                showFeedbackDrawer(false, `Correct Answer: "${q.fullSpanish}"`, q.explanation);
+            }
+
+            updateStatsUI();
+        }
+
+        function showFeedbackDrawer(isSuccess, title, explanation) {
+            const drawer = document.getElementById('feedback-drawer');
+            const icon = document.getElementById('feedback-icon');
+            const titleEl = document.getElementById('feedback-title');
+            const expEl = document.getElementById('feedback-explanation');
+            const nextBtn = document.getElementById('next-btn');
+
+            if (isSuccess) {
+                drawer.className = "fixed inset-x-0 bottom-0 z-40 transform translate-y-0 transition-transform duration-300 ease-out border-t-2 border-emerald-300 bg-emerald-50 text-emerald-950 shadow-2xl";
+                icon.className = "w-11 h-11 rounded-2xl bg-emerald-500 text-white flex items-center justify-center text-2xl shrink-0 font-bold";
+                icon.textContent = "✓";
+                titleEl.className = "font-display font-black text-lg sm:text-xl text-emerald-800";
+                nextBtn.className = "w-full sm:w-auto px-8 py-3.5 rounded-2xl font-display font-extrabold text-white text-base btn-tactile btn-primary shrink-0 cursor-pointer";
+            } else {
+                drawer.className = "fixed inset-x-0 bottom-0 z-40 transform translate-y-0 transition-transform duration-300 ease-out border-t-2 border-rose-300 bg-rose-50 text-rose-950 shadow-2xl";
+                icon.className = "w-11 h-11 rounded-2xl bg-rose-500 text-white flex items-center justify-center text-2xl shrink-0 font-bold";
+                icon.textContent = "✕";
+                titleEl.className = "font-display font-black text-lg sm:text-xl text-rose-800";
+                nextBtn.className = "w-full sm:w-auto px-8 py-3.5 rounded-2xl font-display font-extrabold text-white text-base btn-tactile bg-rose-500 hover:bg-rose-600 shadow-[0_4px_0_#E11D48] shrink-0 cursor-pointer";
+            }
+
+            titleEl.textContent = title;
+            expEl.textContent = explanation;
+            nextBtn.textContent = (currentIndex === questions.length - 1) ? "See Results 🏆" : "Continue →";
+        }
+
+        function hideFeedbackDrawer() {
+            const drawer = document.getElementById('feedback-drawer');
+            drawer.classList.remove('translate-y-0');
+            drawer.classList.add('translate-y-full');
+        }
+
+        function nextQuestion() {
+            playSound('click');
+            hideFeedbackDrawer();
+            currentIndex++;
+
+            if (currentIndex < questions.length) {
+                loadQuestion();
+            } else {
+                showSummaryScreen();
+            }
+        }
+
+        function showSummaryScreen() {
+            document.getElementById('progress-bar').style.width = '100%';
+            document.getElementById('gameplay-card').classList.add('hidden');
+            document.getElementById('game-controls-bar').classList.add('hidden');
+
+            const summaryCard = document.getElementById('summary-card');
+            summaryCard.classList.remove('hidden');
+
+            const accuracy = Math.round((correctCount / questions.length) * 100);
+            document.getElementById('final-score').textContent = score;
+            document.getElementById('final-accuracy').textContent = `${accuracy}%`;
+            document.getElementById('final-streak').textContent = bestStreak;
+
+            const reviewSection = document.getElementById('review-section');
+            const missedList = document.getElementById('missed-list');
+            missedList.innerHTML = '';
+
+            if (missedQuestions.length > 0) {
+                reviewSection.classList.remove('hidden');
+                missedQuestions.forEach(item => {
+                    const div = document.createElement('div');
+                    div.className = "p-3.5 rounded-2xl bg-slate-50 border border-slate-200 text-xs sm:text-sm";
+                    div.innerHTML = `
+                        <div class="flex items-center justify-between font-bold text-slate-800">
+                            <span>${item.question.emoji} ${item.question.english}</span>
+                            <span class="text-emerald-700">${item.question.fullSpanish}</span>
+                        </div>
+                        <p class="text-rose-600 mt-1">Your answer: <span class="line-through">${item.userAnswer}</span></p>
+                        <p class="text-slate-500 mt-0.5">${item.question.explanation}</p>
+                    `;
+                    missedList.appendChild(div);
+                });
+            } else {
+                reviewSection.classList.add('hidden');
+            }
+        }
+
+        function updateStatsUI() {
+            document.getElementById('score-display').textContent = score;
+            document.getElementById('streak-display').textContent = streak;
+        }
+
+        function toggleGrammarModal(show) {
+            playSound('click');
+            const modal = document.getElementById('grammar-modal');
+            if (show) {
+                modal.classList.remove('hidden');
+            } else {
+                modal.classList.add('hidden');
+            }
+        }
+
+        // Keyboard shortcut: Enter to check or continue
+        document.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter') {
+                if (!document.getElementById('grammar-modal').classList.contains('hidden')) {
+                    toggleGrammarModal(false);
+                    return;
+                }
+                if (!document.getElementById('gameplay-card').classList.contains('hidden')) {
+                    if (isAnswered) {
+                        nextQuestion();
+                    } else if (!document.getElementById('check-btn').disabled) {
+                        checkAnswer();
+                    }
+                }
+            }
+        });
+
+        // Boot game on load
+        window.onload = () => {
+            startGame();
+        };
+    </script>
+</body>
+</html>
